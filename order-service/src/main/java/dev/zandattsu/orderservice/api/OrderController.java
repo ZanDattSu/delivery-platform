@@ -1,0 +1,54 @@
+package dev.zandattsu.orderservice.api;
+
+import dev.zandattsu.orderservice.domain.OrderItemMapper;
+import dev.zandattsu.orderservice.domain.OrderMapper;
+import dev.zandattsu.orderservice.service.OrderService;
+import dev.zandattsu.platform.http.order.CreateOrderRequestDto;
+import dev.zandattsu.platform.http.order.OrderDto;
+import dev.zandattsu.platform.http.order.OrderItemDto;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@Slf4j
+@RestController
+@RequestMapping("/api/orders")
+@RequiredArgsConstructor
+public class OrderController {
+
+    private final OrderService orderService;
+    private final OrderMapper orderMapper;
+    private final OrderItemMapper orderItemMapper;
+
+    @PostMapping
+    public OrderDto createOrder(@Valid @RequestBody CreateOrderRequestDto requestDto) {
+        log.info("Creating order: request={}", requestDto);
+        var createdOrder = orderService.create(orderMapper.toEntity(requestDto));
+        return orderMapper.toOrderDto(createdOrder);
+    }
+
+    @GetMapping("/{id}")
+    public OrderDto getOrderById(@PathVariable UUID id) {
+        log.info("Get order with id = {}", id);
+        return orderMapper.toOrderDto(orderService.getOrderById(id));
+    }
+
+    @GetMapping("/item/{id}")
+    public OrderItemDto getOrderItemById(@PathVariable UUID id) {
+        log.info("Get order item with id = {}", id);
+        return orderItemMapper.toOrderItemDto(orderService.getOrderItemById(id));
+    }
+
+    @PostMapping("/{id}/pay")
+    public OrderDto payOrder(
+            @PathVariable UUID id,
+            @Valid @RequestBody OrderPaymentRequest request
+    ) {
+        log.info("Pay order with id = {}", id);
+        var order = orderService.processPayment(id, request.paymentMethod());
+        return orderMapper.toOrderDto(order);
+    }
+}

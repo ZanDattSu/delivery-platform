@@ -1,0 +1,10 @@
+package dev.zandattsu.orderservice.exception;
+
+import java.util.UUID;
+
+public class OrderNotFoundException extends RuntimeException {
+
+    public OrderNotFoundException(UUID orderId) {
+        super("Order with id '%s' was not found".formatted(orderId));
+    }
+}

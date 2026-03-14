@@ -1,0 +1,4 @@
+databaseChangeLog:
+  - include:
+      author: zandatsu
+      file: classpath:db/changelog/sql/001-create-payments.sql

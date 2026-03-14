@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      author: zandatsu
+      file: classpath:db/changelog/sql/001-create-orders.sql
+  - include:
+      author: zandatsu
+      file: classpath:db/changelog/sql/002-create-order_item.sql
