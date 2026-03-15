@@ -1,6 +1,6 @@
 package dev.zandattsu.orderservice.kafka;
 
-import dev.zandattsu.orderservice.service.OrderService;
+import dev.zandattsu.orderservice.service.OrderDeliveryService;
 import dev.zandattsu.platform.kafka.DeliveryAssignedEvent;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +14,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 @AllArgsConstructor
 public class DeliveryAssignedKafkaConsumer {
 
-    private final OrderService orderService;
+    private final OrderDeliveryService orderDeliveryService;
 
     @KafkaListener(
             topics = "${delivery-assigned-topic}",
@@ -22,6 +22,6 @@ public class DeliveryAssignedKafkaConsumer {
     )
     public void listen(DeliveryAssignedEvent event) {
         log.info("Received delivery assigned event: {}", event);
-        orderService.processDeliveryAssigned(event);
+        orderDeliveryService.processDeliveryAssigned(event);
     }
 }

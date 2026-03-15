@@ -1,0 +1,108 @@
+package dev.zandattsu.orderservice.service;
+
+import dev.zandattsu.orderservice.domain.OrderJpaRepository;
+import dev.zandattsu.orderservice.entity.Order;
+import dev.zandattsu.orderservice.exception.InvalidOrderStateException;
+import dev.zandattsu.orderservice.exception.PaymentServiceException;
+import dev.zandattsu.orderservice.external.PaymentHttpClient;
+import dev.zandattsu.platform.http.order.OrderStatus;
+import dev.zandattsu.platform.http.payment.CreatePaymentRequestDto;
+import dev.zandattsu.platform.http.payment.CreatePaymentResponseDto;
+import dev.zandattsu.platform.http.payment.PaymentMethod;
+import dev.zandattsu.platform.http.payment.PaymentStatus;
+import dev.zandattsu.platform.kafka.OrderPaidEvent;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.util.UUID;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class OrderPaymentService {
+
+    private final OrderJpaRepository orderRepository;
+    private final PaymentHttpClient paymentHttpClient;
+    private final KafkaTemplate<UUID, OrderPaidEvent> kafkaTemplate;
+    private final OrderQueryService orderQueryService;
+
+    @Value("${order-paid-topic}")
+    private String orderPaidTopic;
+
+    public Order processPayment(
+            UUID id,
+            PaymentMethod paymentMethod
+    ) {
+        var order = orderQueryService.getOrderById(id);
+
+        if (order.getOrderStatus() == OrderStatus.PAID) {
+            log.info("Order already paid: orderId={}", id);
+            return order;
+        }
+
+        if (order.getOrderStatus() == OrderStatus.DELIVERY_ASSIGNED
+                || order.getOrderStatus() == OrderStatus.DELIVERED) {
+            log.info("Order already processed after payment: orderId={}, status={}", id, order.getOrderStatus());
+            return order;
+        }
+
+        if (order.getOrderStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw new InvalidOrderStateException(id, OrderStatus.PENDING_PAYMENT, order.getOrderStatus());
+        }
+
+        var response = paymentClientCreatePayment(id, paymentMethod, order);
+
+        var status = response.paymentStatus() == PaymentStatus.PAYMENT_SUCCEEDED
+                ? OrderStatus.PAID
+                : OrderStatus.PAYMENT_FAILED;
+
+        order.setOrderStatus(status);
+
+        if (status == OrderStatus.PAID) {
+            sendOrderPaidEvent(order, response);
+        }
+
+        return orderRepository.save(order);
+    }
+
+    private CreatePaymentResponseDto paymentClientCreatePayment(UUID id, PaymentMethod paymentMethod, Order order) {
+        CreatePaymentResponseDto response;
+        try {
+            response = paymentHttpClient.createPayment(CreatePaymentRequestDto.builder()
+                    .orderId(id)
+                    .paymentMethod(paymentMethod)
+                    .amount(order.getTotalAmount())
+                    .build());
+        } catch (RestClientResponseException ex) {
+            log.error("Payment service responded with error: status={}, orderId={}", ex.getStatusCode(), id, ex);
+            throw PaymentServiceException.upstreamError(id, ex.getStatusCode(), ex);
+        } catch (RestClientException ex) {
+            log.error("Payment service request failed: orderId={}", id, ex);
+            throw PaymentServiceException.unavailable(id, ex);
+        }
+        return response;
+    }
+
+    private void sendOrderPaidEvent(
+            Order order,
+            CreatePaymentResponseDto resp
+    ) {
+        kafkaTemplate.send(
+                orderPaidTopic,
+                order.getId(),
+                OrderPaidEvent.builder()
+                        .orderId(order.getId())
+                        .paymentId(resp.paymentId())
+                        .amount(order.getTotalAmount())
+                        .paymentMethod(resp.paymentMethod())
+                        .build()
+        ).thenAccept(result ->
+                log.info("Order paid event send: id={}", order.getId())
+        );
+    }
+}

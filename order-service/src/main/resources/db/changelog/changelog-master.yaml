@@ -8,3 +8,6 @@ databaseChangeLog:
   - include:
       author: zandatsu
       file: classpath:db/changelog/sql/003-add-order-cancel.sql
+  - include:
+      author: zandatsu
+      file: classpath:db/changelog/sql/004-add-order-created_at.sql

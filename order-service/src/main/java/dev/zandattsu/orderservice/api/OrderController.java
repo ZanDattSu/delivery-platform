@@ -3,6 +3,8 @@ package dev.zandattsu.orderservice.api;
 import dev.zandattsu.orderservice.domain.OrderItemMapper;
 import dev.zandattsu.orderservice.domain.OrderMapper;
 import dev.zandattsu.orderservice.external.OrderPaymentRequest;
+import dev.zandattsu.orderservice.service.OrderPaymentService;
+import dev.zandattsu.orderservice.service.OrderQueryService;
 import dev.zandattsu.orderservice.service.OrderService;
 import dev.zandattsu.platform.http.order.*;
 import jakarta.validation.Valid;
@@ -19,6 +21,8 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderQueryService orderQueryService;
+    private final OrderPaymentService orderPaymentService;
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
 
@@ -32,13 +36,13 @@ public class OrderController {
     @GetMapping("/{id}")
     public OrderDto getOrderById(@PathVariable UUID id) {
         log.info("Get order with id = {}", id);
-        return orderMapper.toOrderDto(orderService.getOrderById(id));
+        return orderMapper.toOrderDto(orderQueryService.getOrderById(id));
     }
 
     @GetMapping("/item/{id}")
     public OrderItemDto getOrderItemById(@PathVariable UUID id) {
         log.info("Get order item with id = {}", id);
-        return orderItemMapper.toOrderItemDto(orderService.getOrderItemById(id));
+        return orderItemMapper.toOrderItemDto(orderQueryService.getOrderItemById(id));
     }
 
     @PostMapping("/{id}/pay")
@@ -47,7 +51,7 @@ public class OrderController {
             @Valid @RequestBody OrderPaymentRequest request
     ) {
         log.info("Pay order with id = {}", id);
-        var order = orderService.processPayment(id, request.paymentMethod());
+        var order = orderPaymentService.processPayment(id, request.paymentMethod());
         return orderMapper.toOrderDto(order);
     }
 
@@ -59,6 +63,15 @@ public class OrderController {
         log.info("Cancel order with id = {}", id);
         var order = orderService.cancelOrder(id, request.cancelReason());
         return orderMapper.toCreateOrderResponseDto(order);
+    }
+
+    @GetMapping("/history")
+    public OrderHistoryPageDto getOrderHistory(
+            @RequestParam UUID customerId,
+            @RequestParam(defaultValue = "0") int page
+    ) {
+        log.info("Get order history for customerId={}, page={}", customerId, page);
+        return orderQueryService.getOrderHistory(customerId, page);
     }
 
 }
