@@ -4,10 +4,7 @@ import dev.zandattsu.orderservice.domain.OrderItemJpaRepository;
 import dev.zandattsu.orderservice.domain.OrderJpaRepository;
 import dev.zandattsu.orderservice.entity.Order;
 import dev.zandattsu.orderservice.entity.OrderItem;
-import dev.zandattsu.orderservice.exception.InvalidOrderStateException;
-import dev.zandattsu.orderservice.exception.OrderItemNotFoundException;
-import dev.zandattsu.orderservice.exception.OrderNotFoundException;
-import dev.zandattsu.orderservice.exception.PaymentServiceException;
+import dev.zandattsu.orderservice.exception.*;
 import dev.zandattsu.orderservice.external.PaymentHttpClient;
 import dev.zandattsu.platform.http.order.OrderStatus;
 import dev.zandattsu.platform.http.payment.CreatePaymentRequestDto;
@@ -21,12 +18,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.math.BigDecimal;
-import java.util.concurrent.ThreadLocalRandom;
+import java.time.OffsetDateTime;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -176,5 +175,35 @@ public class OrderService {
             log.error("Trying to assign delivery but order have incorrect state: state={}", order.getOrderStatus());
             throw new InvalidOrderStateException(order.getId(), OrderStatus.PAID, order.getOrderStatus());
         }
+    }
+
+    @Transactional
+    public Order cancelOrder(UUID id, String reason) {
+        var order = getOrderById(id);
+
+        if (order.getOrderStatus() == OrderStatus.CANCELLED) {
+            log.info("Order already cancelled: orderId={}", id);
+            throw new OrderAlreadyCancelledException(id);
+        }
+
+        if (!canBeCancelled(order.getOrderStatus())) {
+            throw new OrderCancellationNotAllowedException(id, order.getOrderStatus());
+        }
+
+        applyCancellation(order, reason);
+
+        return orderRepository.save(order);
+    }
+
+    private boolean canBeCancelled(OrderStatus status) {
+        return status == OrderStatus.PENDING_PAYMENT
+                || status == OrderStatus.PAID
+                || status == OrderStatus.PAYMENT_FAILED;
+    }
+
+    private void applyCancellation(Order order, String reason) {
+        order.setOrderStatus(OrderStatus.CANCELLED);
+        order.setCancelReason(reason);
+        order.setCancelledAt(OffsetDateTime.now());
     }
 }

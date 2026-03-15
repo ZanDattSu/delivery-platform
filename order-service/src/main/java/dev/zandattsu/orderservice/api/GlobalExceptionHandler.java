@@ -1,9 +1,6 @@
 package dev.zandattsu.orderservice.api;
 
-import dev.zandattsu.orderservice.exception.InvalidOrderStateException;
-import dev.zandattsu.orderservice.exception.OrderItemNotFoundException;
-import dev.zandattsu.orderservice.exception.OrderNotFoundException;
-import dev.zandattsu.orderservice.exception.PaymentServiceException;
+import dev.zandattsu.orderservice.exception.*;
 import dev.zandattsu.platform.http.ErrorResponseDto;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -20,35 +17,45 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(OrderNotFoundException.class)
     public ResponseEntity<ErrorResponseDto> handleOrderNotFound(OrderNotFoundException ex) {
-        return build(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", ex.getMessage());
+        return buildErrorResponce(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", ex.getMessage());
     }
 
     @ExceptionHandler(OrderItemNotFoundException.class)
     public ResponseEntity<ErrorResponseDto> handleOrderItemNotFound(OrderItemNotFoundException ex) {
-        return build(HttpStatus.NOT_FOUND, "ORDER_ITEM_NOT_FOUND", ex.getMessage());
+        return buildErrorResponce(HttpStatus.NOT_FOUND, "ORDER_ITEM_NOT_FOUND", ex.getMessage());
     }
 
     @ExceptionHandler(InvalidOrderStateException.class)
     public ResponseEntity<ErrorResponseDto> handleInvalidOrderState(InvalidOrderStateException ex) {
-        return build(HttpStatus.CONFLICT, "INVALID_ORDER_STATE", ex.getMessage());
+        return buildErrorResponce(HttpStatus.CONFLICT, "INVALID_ORDER_STATE", ex.getMessage());
     }
 
     @ExceptionHandler(PaymentServiceException.class)
     public ResponseEntity<ErrorResponseDto> handlePaymentServiceException(PaymentServiceException ex) {
-        return build(HttpStatus.BAD_GATEWAY, ex.getCode(), ex.getMessage());
+        return buildErrorResponce(HttpStatus.BAD_GATEWAY, ex.getCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler(OrderAlreadyCancelledException.class)
+    public ResponseEntity<ErrorResponseDto> handlePaymentServiceException(OrderAlreadyCancelledException ex) {
+        return buildErrorResponce(HttpStatus.CONFLICT, "ORDER_ALREADY_CANCELLED", ex.getMessage());
+    }
+
+    @ExceptionHandler(OrderCancellationNotAllowedException.class)
+    public ResponseEntity<ErrorResponseDto> handlePaymentServiceException(OrderCancellationNotAllowedException ex) {
+        return buildErrorResponce(HttpStatus.CONFLICT, "OrderCancellationNotAllowedException", ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDto> handleUnexpected(Exception ex) {
         log.error("Unhandled exception", ex);
-        return build(
+        return buildErrorResponce(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "INTERNAL_ERROR",
                 ex.getMessage()
         );
     }
 
-    private ResponseEntity<ErrorResponseDto> build(
+    private ResponseEntity<ErrorResponseDto> buildErrorResponce(
             HttpStatusCode status,
             String message,
             String detailedMessage

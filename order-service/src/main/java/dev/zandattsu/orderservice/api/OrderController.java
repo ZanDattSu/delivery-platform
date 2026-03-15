@@ -2,10 +2,9 @@ package dev.zandattsu.orderservice.api;
 
 import dev.zandattsu.orderservice.domain.OrderItemMapper;
 import dev.zandattsu.orderservice.domain.OrderMapper;
+import dev.zandattsu.orderservice.external.OrderPaymentRequest;
 import dev.zandattsu.orderservice.service.OrderService;
-import dev.zandattsu.platform.http.order.CreateOrderRequestDto;
-import dev.zandattsu.platform.http.order.OrderDto;
-import dev.zandattsu.platform.http.order.OrderItemDto;
+import dev.zandattsu.platform.http.order.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,4 +50,15 @@ public class OrderController {
         var order = orderService.processPayment(id, request.paymentMethod());
         return orderMapper.toOrderDto(order);
     }
+
+    @PostMapping("/{id}/cancel")
+    public CreateOrderResponseDto cancelOrder(
+            @PathVariable UUID id,
+            @Valid @RequestBody CancelOrderRequestDto request
+    ) {
+        log.info("Cancel order with id = {}", id);
+        var order = orderService.cancelOrder(id, request.cancelReason());
+        return orderMapper.toCreateOrderResponseDto(order);
+    }
+
 }
