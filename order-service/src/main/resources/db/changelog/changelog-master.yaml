@@ -5,3 +5,6 @@ databaseChangeLog:
   - include:
       author: zandatsu
       file: classpath:db/changelog/sql/002-create-order_item.sql
+  - include:
+      author: zandatsu
+      file: classpath:db/changelog/sql/003-add-order-cancel.sql

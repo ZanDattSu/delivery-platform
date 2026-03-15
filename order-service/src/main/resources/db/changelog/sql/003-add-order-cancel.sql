@@ -1,0 +1,5 @@
+ALTER TYPE order_status ADD VALUE IF NOT EXISTS 'CANCELLED';
+
+ALTER TABLE orders
+    ADD COLUMN cancel_reason VARCHAR(255),
+    ADD COLUMN cancelled_at TIMESTAMPTZ;
