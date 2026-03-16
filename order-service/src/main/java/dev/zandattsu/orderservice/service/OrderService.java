@@ -1,15 +1,20 @@
 package dev.zandattsu.orderservice.service;
 
 import dev.zandattsu.orderservice.domain.OrderJpaRepository;
+import dev.zandattsu.orderservice.domain.OrderMapper;
 import dev.zandattsu.orderservice.entity.Order;
 import dev.zandattsu.orderservice.entity.OrderItem;
 import dev.zandattsu.orderservice.exception.OrderAlreadyCancelledException;
 import dev.zandattsu.orderservice.exception.OrderCancellationNotAllowedException;
+import dev.zandattsu.platform.http.order.OrderDto;
 import dev.zandattsu.platform.http.order.OrderStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -24,6 +29,8 @@ public class OrderService {
     private final OrderJpaRepository orderRepository;
     private final OrderQueryService orderQueryService;
     private final CachedOrderFacade cachedOrderFacade;
+
+    private final OrderMapper orderMapper;
 
     public Order create(Order order) {
         order.setOrderStatus(OrderStatus.PENDING_PAYMENT);
@@ -80,5 +87,23 @@ public class OrderService {
         order.setOrderStatus(OrderStatus.CANCELLED);
         order.setCancelReason(reason);
         order.setCancelledAt(OffsetDateTime.now());
+    }
+
+    public OrderDto update(UUID id, OrderDto dto) {
+        Order order = orderRepository.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Entity with id `%s` not found".formatted(id)));
+        orderMapper.updateWithNull(dto, order);
+        Order resultOrder = orderRepository.save(order);
+        cachedOrderFacade.putOrder(resultOrder);
+        return orderMapper.toOrderDto(resultOrder);
+    }
+
+    @CacheEvict(cacheNames = "orders", key = "#id")
+    public OrderDto delete(UUID id) {
+        Order order = orderRepository.findById(id).orElse(null);
+        if (order != null) {
+            orderRepository.delete(order);
+        }
+        return orderMapper.toOrderDto(order);
     }
 }

@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Set;
 import java.util.UUID;
 
-public record CreateOrderRequestDto(
+public record CreateOrderRequest(
         @NotNull UUID customerId,
         @NotBlank @Size(max = 255) String address,
         @NotEmpty Set<@Valid @NotNull OrderItemRequestDto> items
