@@ -5,6 +5,7 @@ import dev.zandattsu.orderservice.entity.Order;
 import dev.zandattsu.orderservice.exception.InvalidOrderStateException;
 import dev.zandattsu.platform.http.order.OrderStatus;
 import dev.zandattsu.platform.kafka.DeliveryAssignedEvent;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,7 +17,9 @@ public class OrderDeliveryService {
 
     private final OrderJpaRepository orderRepository;
     private final OrderQueryService orderQueryService;
+    private final CachedOrderFacade cachedOrderFacade;
 
+    @Transactional
     public void processDeliveryAssigned(DeliveryAssignedEvent event) {
         var order = orderQueryService.getOrderById(event.orderId());
 
@@ -33,8 +36,10 @@ public class OrderDeliveryService {
         order.setCourierName(event.courierName());
         order.setEtaMinutes(event.etaMinutes());
 
-        orderRepository.save(order);
         log.info("Order delivery assigned processed: orderId={}", order.getId());
+
+        var savedOrder = orderRepository.save(order);
+        cachedOrderFacade.putOrder(savedOrder);
     }
 
     private void processIncorrectDeliveryState(Order order) {

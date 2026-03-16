@@ -11,6 +11,7 @@ import dev.zandattsu.platform.http.payment.CreatePaymentResponseDto;
 import dev.zandattsu.platform.http.payment.PaymentMethod;
 import dev.zandattsu.platform.http.payment.PaymentStatus;
 import dev.zandattsu.platform.kafka.OrderPaidEvent;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,10 +31,12 @@ public class OrderPaymentService {
     private final PaymentHttpClient paymentHttpClient;
     private final KafkaTemplate<UUID, OrderPaidEvent> kafkaTemplate;
     private final OrderQueryService orderQueryService;
+    private final CachedOrderFacade cachedOrderFacade;
 
     @Value("${order-paid-topic}")
     private String orderPaidTopic;
 
+    @Transactional
     public Order processPayment(
             UUID id,
             PaymentMethod paymentMethod
@@ -67,7 +70,9 @@ public class OrderPaymentService {
             sendOrderPaidEvent(order, response);
         }
 
-        return orderRepository.save(order);
+        var savedOrder = orderRepository.save(order);
+        cachedOrderFacade.putOrder(savedOrder);
+        return savedOrder;
     }
 
     private CreatePaymentResponseDto paymentClientCreatePayment(UUID id, PaymentMethod paymentMethod, Order order) {

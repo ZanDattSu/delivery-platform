@@ -1,6 +1,7 @@
 package dev.zandattsu.platform.http.order;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
 
@@ -11,5 +12,10 @@ public record OrderDto(
         BigDecimal totalAmount,
         String courierName,
         OrderStatus orderStatus,
-        Set<OrderItemDto> items) {
+        Integer etaMinutes,
+        String cancelReason,
+        OffsetDateTime createdAt,
+        OffsetDateTime cancelledAt,
+        Set<OrderItemDto> items
+) {
 }

@@ -23,6 +23,7 @@ public class OrderService {
 
     private final OrderJpaRepository orderRepository;
     private final OrderQueryService orderQueryService;
+    private final CachedOrderFacade cachedOrderFacade;
 
     public Order create(Order order) {
         order.setOrderStatus(OrderStatus.PENDING_PAYMENT);
@@ -64,7 +65,9 @@ public class OrderService {
 
         applyCancellation(order, reason);
 
-        return orderRepository.save(order);
+        var savedOrder = orderRepository.save(order);
+        cachedOrderFacade.putOrder(savedOrder);
+        return savedOrder;
     }
 
     private boolean canBeCancelled(OrderStatus status) {

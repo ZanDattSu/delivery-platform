@@ -4,22 +4,35 @@ spring:
     password: postgres
     username: postgres
     url: jdbc:postgresql://localhost/orders
+
   application:
     name: order-service
+
   jpa:
     hibernate:
       ddl-auto: validate
+
   liquibase:
     change-log: classpath:db/changelog/changelog-master.yaml
+
   kafka:
     consumer:
       group-id: order-service-group
     bootstrap-servers: localhost:9092
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  cache:
+    type: redis
+
 server:
-  port: 8080
+  port: 8081
 
 payment-service:
-  base-url: http://localhost:8081
+  base-url: http://localhost:8082
 
 order-paid-topic: orders.events
 delivery-assigned-topic: delivery.events

@@ -16,7 +16,7 @@ spring:
       group-id: delivery-service-group
     bootstrap-servers: localhost:9092
 server:
-  port: 8082
+  port: 8083
 
 order-paid-topic: orders.events
 delivery-assigned-topic: delivery.events

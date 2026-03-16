@@ -13,4 +13,4 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/changelog-master.yaml
 server:
-  port: 8081
+  port: 8082
