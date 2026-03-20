@@ -29,6 +29,7 @@ public class OrderService {
     private final OrderJpaRepository orderRepository;
     private final OrderQueryService orderQueryService;
     private final CachedOrderFacade cachedOrderFacade;
+    private final OrderMetrics orderMetrics;
 
     private final OrderMapper orderMapper;
 
@@ -38,7 +39,9 @@ public class OrderService {
         var totalAmount = calculateOrderPrice(order);
         order.setTotalAmount(totalAmount);
 
-        return orderRepository.save(order);
+        var savedOrder = orderRepository.save(order);
+        orderMetrics.recordOrderCreated(savedOrder);
+        return savedOrder;
     }
 
     private BigDecimal calculateOrderPrice(Order order) {
@@ -60,6 +63,7 @@ public class OrderService {
     @Transactional
     public Order cancelOrder(UUID id, String reason) {
         var order = orderQueryService.getOrderById(id);
+        var previousStatus = order.getOrderStatus();
 
         if (order.getOrderStatus() == OrderStatus.CANCELLED) {
             log.info("Order already cancelled: orderId={}", id);
@@ -73,6 +77,7 @@ public class OrderService {
         applyCancellation(order, reason);
 
         var savedOrder = orderRepository.save(order);
+        orderMetrics.recordOrderCancelled(savedOrder, previousStatus);
         cachedOrderFacade.putOrder(savedOrder);
         return savedOrder;
     }

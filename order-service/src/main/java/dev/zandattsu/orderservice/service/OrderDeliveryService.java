@@ -18,10 +18,12 @@ public class OrderDeliveryService {
     private final OrderJpaRepository orderRepository;
     private final OrderQueryService orderQueryService;
     private final CachedOrderFacade cachedOrderFacade;
+    private final OrderMetrics orderMetrics;
 
     @Transactional
     public void processDeliveryAssigned(DeliveryAssignedEvent event) {
         var order = orderQueryService.getOrderById(event.orderId());
+        var previousStatus = order.getOrderStatus();
 
         if (order.getOrderStatus() == OrderStatus.DELIVERY_ASSIGNED) {
             log.info("Delivery already assigned for orderId={}, duplicate event ignored", order.getId());
@@ -39,6 +41,7 @@ public class OrderDeliveryService {
         log.info("Order delivery assigned processed: orderId={}", order.getId());
 
         var savedOrder = orderRepository.save(order);
+        orderMetrics.recordDeliveryAssigned(savedOrder, previousStatus);
         cachedOrderFacade.putOrder(savedOrder);
     }
 

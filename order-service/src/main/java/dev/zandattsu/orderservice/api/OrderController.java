@@ -8,6 +8,7 @@ import dev.zandattsu.orderservice.service.OrderPaymentService;
 import dev.zandattsu.orderservice.service.OrderQueryService;
 import dev.zandattsu.orderservice.service.OrderService;
 import dev.zandattsu.platform.http.order.*;
+import io.micrometer.observation.annotation.Observed;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

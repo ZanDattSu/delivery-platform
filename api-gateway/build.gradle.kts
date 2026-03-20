@@ -13,10 +13,17 @@ java {
     }
 }
 
+
+
 dependencies {
+    val logbackAppenderVersion = "2.21.0-alpha"
+
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.cloud:spring-cloud-starter-gateway-server-webflux")
     implementation("org.springframework.cloud:spring-cloud-starter-circuitbreaker-reactor-resilience4j")
+    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+    implementation("io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:$logbackAppenderVersion")
+
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 
