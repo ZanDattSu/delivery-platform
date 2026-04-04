@@ -27,7 +27,7 @@
 - Асинхронное взаимодействие: `Kafka`
 - Модель данных: `database-per-service` (у каждого сервиса своя БД)
 - `Redis`: rate limiting и кеширование
-- `Circuit Breaker`: отказоустойчивость
+-  Отказоустойчивость: `Circuit Breaker`, `Rate limiter` 
 - `Observability`: логи, метрики, трейсы, профилирование, healthchecks
 
 ## Ключевые возможности
