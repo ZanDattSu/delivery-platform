@@ -3,6 +3,7 @@ plugins {
     id("org.springframework.boot")
     id("io.spring.dependency-management")
 }
+val logbackAppenderVersion = "2.21.0-alpha"
 
 group = "dev.zandattsu"
 description = "api-gateway"
@@ -14,7 +15,7 @@ java {
 }
 
 dependencies {
-    val logbackAppenderVersion = "2.21.0-alpha"
+
 
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-webflux")

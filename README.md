@@ -25,7 +25,6 @@
 - Доступ снаружи через `API Gateway`
 - Синхронное взаимодействие: `HTTP`
 - Асинхронное взаимодействие: `Kafka`
-- Модель данных: `database-per-service` (у каждого сервиса своя БД)
 - `Redis`: rate limiting и кеширование
 -  Отказоустойчивость: `Circuit Breaker`, `Rate limiter` 
 - `Observability`: логи, метрики, трейсы, профилирование, healthchecks
@@ -73,6 +72,9 @@
 - `payment-service` — обработка платежей
 - `delivery-service` — назначение доставки по событиям
 - `platform-libs` — общие DTO и Kafka events
+
+![](arch.jpg)
+
 
 ## Быстрый старт
 
