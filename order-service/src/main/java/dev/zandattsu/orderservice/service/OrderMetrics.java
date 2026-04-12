@@ -10,9 +10,16 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Component
 public class OrderMetrics {
+
+    private static final String OPERATION = "operation";
+    private static final String RESULT = "result";
+    private static final String ERROR = "error";
+    private static final String ORDERS = "orders";
+    private static final String CACHE = "cache";
 
     private final MeterRegistry meterRegistry;
 
@@ -24,8 +31,18 @@ public class OrderMetrics {
     private final Counter paymentServiceErrorsCounter;
     private final Counter deliveryEventsProcessedCounter;
     private final Counter deliveryEventsFailedCounter;
+    private final Counter dbReadsCounter;
+    private final Counter dbWritesCounter;
+    private final Counter dbErrorsCounter;
+    private final Counter cacheReadsCounter;
+    private final Counter cacheWritesCounter;
+    private final Counter cacheHitsCounter;
+    private final Counter cacheMissesCounter;
+    private final Counter cacheErrorsCounter;
 
     private final DistributionSummary orderAmountSummary;
+    private final AtomicInteger dbInFlightOperations = new AtomicInteger();
+    private final AtomicInteger cacheInFlightOperations = new AtomicInteger();
 
     public OrderMetrics(MeterRegistry meterRegistry) {
         this.meterRegistry = meterRegistry;
@@ -48,7 +65,7 @@ public class OrderMetrics {
         this.paymentServiceErrorsCounter = Counter.builder("external_call_errors_total")
                 .description("Total number of failed external service calls")
                 .tag("client", "payment-service")
-                .tag("operation", "create-payment")
+                .tag(OPERATION, "create-payment")
                 .register(meterRegistry);
         this.deliveryEventsProcessedCounter = Counter.builder("kafka_messages_processed_total")
                 .description("Total number of processed Kafka messages")
@@ -58,10 +75,41 @@ public class OrderMetrics {
                 .description("Total number of Kafka message processing errors")
                 .tag("topic", "delivery.events")
                 .register(meterRegistry);
+        this.dbReadsCounter = Counter.builder("db_reads_total")
+                .description("Total number of DB read operations")
+                .register(meterRegistry);
+        this.dbWritesCounter = Counter.builder("db_writes_total")
+                .description("Total number of DB write operations")
+                .register(meterRegistry);
+        this.dbErrorsCounter = Counter.builder("db_errors_total")
+                .description("Total number of DB operation errors")
+                .register(meterRegistry);
+        this.cacheReadsCounter = Counter.builder("cache_reads_total")
+                .description("Total number of cache read operations")
+                .tag(CACHE, ORDERS)
+                .register(meterRegistry);
+        this.cacheWritesCounter = Counter.builder("cache_writes_total")
+                .description("Total number of cache write operations")
+                .tag(CACHE, ORDERS)
+                .register(meterRegistry);
+        this.cacheHitsCounter = Counter.builder("cache_hits_total")
+                .description("Total number of cache hits")
+                .tag(CACHE, ORDERS)
+                .register(meterRegistry);
+        this.cacheMissesCounter = Counter.builder("cache_misses_total")
+                .description("Total number of cache misses")
+                .tag(CACHE, ORDERS)
+                .register(meterRegistry);
+        this.cacheErrorsCounter = Counter.builder("cache_errors_total")
+                .description("Total number of cache operation errors")
+                .tag(CACHE, ORDERS)
+                .register(meterRegistry);
         this.orderAmountSummary = DistributionSummary.builder("orders_amount")
                 .description("Distribution of order total amounts")
                 .baseUnit("rub")
                 .register(meterRegistry);
+        meterRegistry.gauge("db_in_flight_operations", dbInFlightOperations);
+        meterRegistry.gauge("cache_in_flight_operations", cacheInFlightOperations);
     }
 
     public void recordOrderCreated(Order order) {
@@ -99,7 +147,7 @@ public class OrderMetrics {
     public void recordPaymentProcessingDuration(Duration duration, String result) {
         Timer.builder("payment_processing_duration_seconds")
                 .description("Order payment processing duration")
-                .tag("result", result)
+                .tag(RESULT, result)
                 .register(meterRegistry)
                 .record(duration);
     }
@@ -108,8 +156,8 @@ public class OrderMetrics {
         Timer.builder("external_call_duration_seconds")
                 .description("External payment service call duration")
                 .tag("client", "payment-service")
-                .tag("operation", "create-payment")
-                .tag("result", result)
+                .tag(OPERATION, "create-payment")
+                .tag(RESULT, result)
                 .register(meterRegistry)
                 .record(duration);
     }
@@ -124,6 +172,75 @@ public class OrderMetrics {
 
     public void recordDeliveryEventFailed() {
         deliveryEventsFailedCounter.increment();
+    }
+
+    public void recordDbOperationStart(boolean write) {
+        if (write) {
+            dbWritesCounter.increment();
+        } else {
+            dbReadsCounter.increment();
+        }
+        dbInFlightOperations.incrementAndGet();
+    }
+
+    public void recordDbOperationSuccess(String operation, boolean write, Duration duration) {
+        recordDbOperationDuration(operation, write, "success", duration);
+        dbInFlightOperations.decrementAndGet();
+    }
+
+    public void recordDbOperationError(String operation, boolean write, Duration duration) {
+        dbErrorsCounter.increment();
+        recordDbOperationDuration(operation, write, ERROR, duration);
+        dbInFlightOperations.decrementAndGet();
+    }
+
+    public void recordCacheReadStarted() {
+        cacheReadsCounter.increment();
+        cacheInFlightOperations.incrementAndGet();
+    }
+
+    public void recordCacheReadHit(Duration duration) {
+        cacheHitsCounter.increment();
+        recordCacheReadDuration("hit", duration);
+        cacheInFlightOperations.decrementAndGet();
+    }
+
+    public void recordCacheReadMiss(Duration duration) {
+        cacheMissesCounter.increment();
+        recordCacheReadDuration("miss", duration);
+        cacheInFlightOperations.decrementAndGet();
+    }
+
+    public void recordCacheReadError(Duration duration) {
+        cacheErrorsCounter.increment();
+        recordCacheReadDuration(ERROR, duration);
+        cacheInFlightOperations.decrementAndGet();
+    }
+
+    public void recordCacheWriteStarted() {
+        cacheWritesCounter.increment();
+        cacheInFlightOperations.incrementAndGet();
+    }
+
+    public void recordCacheWriteSuccess(Duration duration) {
+        Timer.builder("cache_write_duration_seconds")
+                .description("Cache write operation duration")
+                .tag(CACHE, ORDERS)
+                .tag(RESULT, "success")
+                .register(meterRegistry)
+                .record(duration);
+        cacheInFlightOperations.decrementAndGet();
+    }
+
+    public void recordCacheWriteError(Duration duration) {
+        cacheErrorsCounter.increment();
+        Timer.builder("cache_write_duration_seconds")
+                .description("Cache write operation duration")
+                .tag(CACHE, ORDERS)
+                .tag(RESULT, ERROR)
+                .register(meterRegistry)
+                .record(duration);
+        cacheInFlightOperations.decrementAndGet();
     }
 
     private void recordOrderTransition(OrderStatus from, OrderStatus to) {
@@ -169,4 +286,29 @@ public class OrderMetrics {
                     .record(duration);
         }
     }
+
+    private void recordDbOperationDuration(
+            String operation,
+            boolean write,
+            String result,
+            Duration duration
+    ) {
+        Timer.builder("db_operation_duration_seconds")
+                .description("DB operation duration")
+                .tag(OPERATION, operation)
+                .tag("type", write ? "write" : "read")
+                .tag(RESULT, result)
+                .register(meterRegistry)
+                .record(duration);
+    }
+
+    private void recordCacheReadDuration(String result, Duration duration) {
+        Timer.builder("cache_read_duration_seconds")
+                .description("Cache read operation duration")
+                .tag(CACHE, ORDERS)
+                .tag(RESULT, result)
+                .register(meterRegistry)
+                .record(duration);
+    }
+
 }

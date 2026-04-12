@@ -12,12 +12,12 @@ java {
     }
 }
 
-dependencies {
-    val logbackAppenderVersion = "2.21.0-alpha"
-    val mapstructVersion: String by project
-    val springdocVersion: String by project
-    val lombokMapstructBindingVersion: String by project
+val logbackAppenderVersion = "2.21.0-alpha"
+val mapstructVersion: String by project
+val springdocVersion: String by project
+val lombokMapstructBindingVersion: String by project
 
+dependencies {
     implementation(project(":platform-libs"))
     implementation("org.springframework.boot:spring-boot-starter-kafka")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
